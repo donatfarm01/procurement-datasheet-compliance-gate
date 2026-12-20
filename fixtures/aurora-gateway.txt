@@ -1,0 +1,28 @@
+Aurora Field Gateway AG-7 — Product Datasheet, revision 4
+
+Overview
+The AG-7 is an outdoor sensor gateway for industrial yards, ports and
+substations. It bridges wired field sensors to an LTE uplink and keeps
+buffering readings through power and network outages.
+
+Environmental
+The operating temperature range is -4 °F to 149 °F.
+For transport, the storage temperature range is -40 °F to 185 °F.
+The enclosure is sealed to IP68 and may be pressure-washed.
+Relative humidity up to 95 percent, non-condensing.
+
+Power
+Maximum power consumption of the device is 2,500 mW in normal operation.
+The bundled wall adapter is rated at 65 W so one adapter can serve a rack.
+The internal battery provides 18 hours of runtime in normal operation.
+In eco mode, with the uplink duty-cycled, battery runtime extends to 72 hours.
+
+Mechanical
+The device weighs 1,800 g including the mounting bracket.
+Shipping weight with packaging and accessories is 2,600 g.
+Dimensions 210 x 140 x 62 mm.
+
+Support
+Every AG-7 includes a standard warranty of 3 years from delivery.
+An optional paid extension takes cover to 5 years.
+Firmware updates are included for the life of the product.

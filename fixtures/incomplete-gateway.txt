@@ -1,0 +1,18 @@
+NorthPier NP-9 — Gateway Datasheet, preliminary
+
+Overview
+The NP-9 is a rugged gateway for harbour and yard sensor networks.
+This preliminary datasheet covers the hardware revision shipping this
+quarter; commercial terms are quoted separately by our sales team.
+
+Environmental
+The operating temperature range is -30 °C to 70 °C.
+The enclosure is sealed to IP67.
+
+Power
+Maximum power consumption is 3 W in normal operation.
+Power is supplied over Ethernet or from a 24 volt yard supply.
+
+Mechanical
+The device weighs 1.5 kg including the pole mount.
+Dimensions 200 x 130 x 60 mm.
