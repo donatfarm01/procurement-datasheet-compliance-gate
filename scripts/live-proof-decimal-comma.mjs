@@ -19,18 +19,28 @@ async function write(functionName, args) {
   const estimate = await client.estimateTransactionFees();
   const fees = { distribution: estimate.distribution, feeValue: estimate.feeValue };
   const hash = await client.writeContract({ address, functionName, args, fees });
-  const tx = await client.waitForFinalization({ hash });
+  let tx;
+  for (let i = 0; ; i++) {
+    try { tx = await client.waitForFinalization({ hash, interval: 3000, retries: 120 }); break; }
+    catch (e) {
+      if (i >= 10) throw e;
+      console.log("wait retry", i, String(e.message || e).slice(0, 100));
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
   if (!isSuccessful(tx)) throw new Error(`${functionName} failed: ${tx.statusName} ${tx.txExecutionResultName}`);
   console.log(functionName, "tx", hash, "result", JSON.stringify(tx.txDataDecoded ?? null));
   return tx;
 }
 const read = (functionName, args) => client.readContract({ address, functionName, args });
 
+const tid = String(await read("tender_count", []));
+console.log("tender id", tid);
 await write("create_tender", ["Decimal-comma regression tender"]);
-await write("add_requirement", ["0", "BATTERY_LIFE", "AT_LEAST", "12", "NORMAL_OPERATION", "MANDATORY"]);
-await write("add_requirement", ["0", "WEIGHT", "AT_MOST", "2", "STANDARD_RATING", "PREFERRED"]);
-await write("submit_bid", ["0", "DecimalComma", url]);
-await write("evaluate_bid", ["0", "0"]);
-console.log("get_verdict", await read("get_verdict", ["0", "0"]));
-console.log("is_compliant", await read("is_compliant", ["0", "0"]));
-console.log("get_tender", await read("get_tender", ["0"]));
+await write("add_requirement", [tid, "BATTERY_LIFE", "AT_LEAST", "12", "NORMAL_OPERATION", "MANDATORY"]);
+await write("add_requirement", [tid, "WEIGHT", "AT_MOST", "2", "STANDARD_RATING", "PREFERRED"]);
+await write("submit_bid", [tid, "DecimalComma", url]);
+await write("evaluate_bid", [tid, "0"]);
+console.log("get_verdict", await read("get_verdict", [tid, "0"]));
+console.log("is_compliant", await read("is_compliant", [tid, "0"]));
+console.log("get_tender", await read("get_tender", [tid]));
