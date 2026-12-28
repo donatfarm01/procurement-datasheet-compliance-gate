@@ -162,14 +162,22 @@ def _clean(value, limit: int) -> str:
 # --- Deterministic numbers: integer milli-units, never floats ---------------
 
 def _parse_milli(raw: str) -> int:
-    """'2,500' -> 2500000, '-4' -> -4000, '2.5' -> 2500. Exact, no floats."""
-    s = str(raw).strip().replace(",", "").replace("+", "")
-    m = re.fullmatch(r"(-?)(\d+)(?:\.(\d{1,3}))?", s)
+    """'2,500' -> 2500000, '-4' -> -4000, '2.5' -> 2500. Exact, no floats.
+
+    Commas are stripped ONLY after validating thousands grouping
+    (1,250 / 2,500 / 1,800 / 1,250,000). A decimal comma or any other
+    ambiguous comma format ('2,5', '12,34', '1,2500') is rejected as
+    unparsable rather than inflated: '2,5' hours must never become 25.
+    """
+    s = str(raw).strip()
+    if s.startswith("+"):
+        s = s[1:]
+    m = re.fullmatch(r"(-?)(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,3}))?", s)
     if not m:
         raise gl.vm.UserError(f"{ERROR_LLM} unparsable number {raw!r}")
     sign = -1 if m.group(1) else 1
     frac = (m.group(3) or "").ljust(3, "0")
-    return sign * (int(m.group(2)) * 1000 + int(frac or 0))
+    return sign * (int(m.group(2).replace(",", "")) * 1000 + int(frac or 0))
 
 
 def _div_round(numerator: int, denominator: int) -> int:
@@ -298,11 +306,23 @@ Respond with JSON only, one object per parameter number:
             entry["published_value"] = _clean(item.get("published_value"), 24)
             entry["published_unit"] = _clean(item.get("published_unit"), 12)
             entry["quote"] = _clean(item.get("quote"), MAX_QUOTE_CHARS)
-            # Conversion and evidence binding happen here, in code, on the
-            # leader's own run too -- a bad extraction never reaches a vote.
-            entry["canonical_milli"] = _canonical_milli(
-                req["parameter"], entry["published_value"], entry["published_unit"])
+            # Evidence binding happens here, in code, on the leader's own
+            # run too -- a bad extraction never reaches a vote.
             _check_evidence(req["parameter"], entry, page)
+            try:
+                entry["canonical_milli"] = _canonical_milli(
+                    req["parameter"], entry["published_value"],
+                    entry["published_unit"])
+            except gl.vm.UserError as e:
+                if "unparsable number" not in (getattr(e, "message", "") or str(e)):
+                    raise
+                # Ambiguous number format (e.g. a decimal comma '2,5'):
+                # genuinely quoted, but no canonical value may be derived
+                # from it. Downgrade to AMBIGUOUS -- a mandatory line then
+                # stays UNVERIFIED and the gate stays shut, instead of the
+                # rating being inflated ('2,5' hours -> 25) into a pass.
+                entry["status"] = "AMBIGUOUS"
+                entry["canonical_milli"] = 0
         result[str(i)] = entry
     return result
 

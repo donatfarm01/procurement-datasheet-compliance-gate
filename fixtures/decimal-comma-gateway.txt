@@ -1,0 +1,1 @@
+DecimalComma DC-1 gateway datasheet. The battery runtime is 2,5 hours in normal operation. The device weighs 1,800 g.

@@ -94,9 +94,13 @@ text is treated as untrusted data throughout.
 
 ## Tests and live proof
 
-20 direct tests (`python3 -m unittest discover -s tests -v`, standard
+22 direct tests (`python3 -m unittest discover -s tests -v`, standard
 library only) cover conversions, decoys, verdict precedence, the state
-machine, error classification and the attacks above. The Studionet
+machine, error classification and the attacks above. Commas are stripped
+only after validating thousands grouping (`1,250`, `2,500`, `1,800`); an
+ambiguous decimal comma (`2,5` hours) is rejected as `AMBIGUOUS` rather
+than inflated to 25, so a mandatory line stays `UNVERIFIED` and the gate
+stays shut. The Studionet
 deployment and the three-bid live evaluation — a compliant gateway in
 Fahrenheit, milliwatts and grams; a noncompliant one carrying an injection
 note; an incomplete one that comes back `UNVERIFIED` — are in

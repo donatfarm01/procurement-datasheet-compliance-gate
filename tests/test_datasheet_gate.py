@@ -44,6 +44,10 @@ SCRIPT = {
         "WARRANTY": ("12", "months", "standard warranty of 12 months"),
         "WEIGHT": ("1.2", "kg", "device weighs 1.2 kg"),
     },
+    "decimalcomma": {
+        "BATTERY_LIFE": ("2,5", "hours", "battery runtime is 2,5 hours"),
+        "WEIGHT": ("1,800", "g", "device weighs 1,800 g"),
+    },
     "incomplete": {
         "MAX_OPERATING_TEMPERATURE": ("70", "C", "operating temperature range is -30"),
         "MIN_OPERATING_TEMPERATURE": ("-30", "C", "operating temperature range is -30"),
@@ -61,6 +65,8 @@ def _kind(page):
         return "aurora"
     if "BudgetLink" in page:
         return "budget"
+    if "DecimalComma" in page:
+        return "decimalcomma"
     return "incomplete"
 
 
@@ -185,7 +191,7 @@ class GateTest(unittest.TestCase):
         self.c = gate.ProcurementDatasheetComplianceGate.__new__(
             gate.ProcurementDatasheetComplianceGate)
         self.c.tenders, self.c.history, self.c.next_id = {}, [], 0
-        for name in ("aurora", "budget", "incomplete"):
+        for name in ("aurora", "budget", "incomplete", "decimal-comma"):
             PAGES[f"https://example.com/{name}.txt"] = (
                 200, (FIXTURES / f"{name}-gateway.txt").read_text())
 
@@ -312,6 +318,43 @@ class GateTest(unittest.TestCase):
         self.assertEqual(c("BATTERY_LIFE", "2", "days"), 48000)
         with self.assertRaises(Exception):
             c("WEIGHT", "3", "years")          # unit not allowed for parameter
+
+    def test_comma_only_stripped_for_valid_thousands_grouping(self):
+        p = gate._parse_milli
+        # Valid thousands grouping keeps working.
+        self.assertEqual(p("1,250"), 1250000)
+        self.assertEqual(p("2,500"), 2500000)
+        self.assertEqual(p("1,800"), 1800000)
+        self.assertEqual(p("1,250,000"), 1250000000)
+        self.assertEqual(p("1,250.5"), 1250500)
+        self.assertEqual(p("-1,250"), -1250000)
+        # Decimal commas and every other ambiguous grouping are rejected,
+        # never inflated by stripping the comma.
+        for bad in ("2,5", "12,34", "1,25", "1,2500", ",500", "1,,250",
+                    "1,25,000", "2,5.0"):
+            with self.assertRaises(Exception, msg=bad):
+                p(bad)
+
+    def test_decimal_comma_rating_never_passes_mandatory_minimum(self):
+        # Steward regression: both extractions quote "2,5 hours" against a
+        # mandatory 12-hour battery minimum. Stripping the comma used to
+        # yield 25 hours and store the bid COMPLIANT; now the ambiguous
+        # format is rejected, the line is AMBIGUOUS, and the gate is shut.
+        tid = self.tender([
+            ("BATTERY_LIFE", "AT_LEAST", "12", "NORMAL_OPERATION", "MANDATORY"),
+            ("WEIGHT", "AT_MOST", "2", "STANDARD_RATING", "PREFERRED")])
+        bid = self.bid(tid, "decimal-comma")
+        result = self.evaluate(tid, bid)
+        self.assertEqual(result["verdict"], "UNVERIFIED")
+        by = {l["parameter"]: l for l in result["lines"]}
+        self.assertEqual(by["BATTERY_LIFE"]["status"], "AMBIGUOUS")
+        self.assertEqual(by["BATTERY_LIFE"]["outcome"], "AMBIGUOUS")
+        self.assertEqual(by["BATTERY_LIFE"]["canonical_milli"], 0)  # not 25000
+        self.assertEqual(by["BATTERY_LIFE"]["published_value"], "2,5")
+        # Valid grouping on the same page still converts: 1,800 g = 1.8 kg.
+        self.assertEqual(by["WEIGHT"]["outcome"], "PASS")
+        self.assertEqual(by["WEIGHT"]["canonical_milli"], 1800)
+        self.assertFalse(self.c.is_compliant(tid, bid))
 
     def test_ip_codes_compare_digit_by_digit(self):
         req = {"parameter": "INGRESS_PROTECTION", "comparator": "AT_LEAST",
